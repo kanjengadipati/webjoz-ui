@@ -19,12 +19,13 @@ export interface BottomNavItem {
 
 export interface BottomNavBarProps {
   /**
-   * Side items — either 4 (2 left + 2 right) or 2 (1 left + 1 right).
-   * Layout when center FAB is shown: [left...] [center FAB] [right...]
+   * Side items (0–4+). Layout when center FAB is shown: [left...] [center FAB] [right...]
+   * The first half (rounded up) goes left, the rest goes right. When the sides are uneven
+   * (0, 1 or 3 items) the shorter side is padded with an empty spacer so the center FAB
+   * always stays centered. 2 and 4 items behave exactly as before.
    * Layout when hideCenterFab=true: items rendered evenly across full width.
    */
-  items: [BottomNavItem, BottomNavItem, BottomNavItem, BottomNavItem]
-       | [BottomNavItem, BottomNavItem];
+  items: BottomNavItem[];
   centerLabel?: string;
   onCenterPress?: () => void;
   /**
@@ -55,9 +56,15 @@ export function BottomNavBar({
   className,
   ariaLabel = "Navigation",
 }: BottomNavBarProps) {
-  const half = items.length / 2;
-  const leftItems = items.slice(0, half) as BottomNavItem[];
-  const rightItems = items.slice(half) as BottomNavItem[];
+  const mid = Math.ceil(items.length / 2);
+  const leftItems = items.slice(0, mid);
+  const rightItems = items.slice(mid);
+  // Pad the shorter side so the center FAB stays centered (items.length 0, 1, 3, ...).
+  const sideSlots = Math.max(leftItems.length, rightItems.length);
+  const spacers = (count: number, side: "left" | "right") =>
+    Array.from({ length: Math.max(0, sideSlots - count) }, (_, i) => (
+      <div key={`spacer-${side}-${i}`} aria-hidden="true" className="h-full flex-1" />
+    ));
 
   const Tab = ({ item }: { item: BottomNavItem }) => {
     const Icon = item.icon;
@@ -130,10 +137,11 @@ export function BottomNavBar({
       >
         {hideCenterFab ? (
           // Flat layout — all items evenly distributed, no center gap
-          (items as BottomNavItem[]).map((item) => <Tab key={item.id} item={item} />)
+          items.map((item) => <Tab key={item.id} item={item} />)
         ) : (
           <>
             {leftItems.map((item) => <Tab key={item.id} item={item} />)}
+            {spacers(leftItems.length, "left")}
 
             {/* Center FAB */}
             <div className="flex flex-col items-center justify-center flex-[2] -mt-7">
@@ -156,6 +164,7 @@ export function BottomNavBar({
             </div>
 
             {rightItems.map((item) => <Tab key={item.id} item={item} />)}
+            {spacers(rightItems.length, "right")}
           </>
         )}
       </div>
