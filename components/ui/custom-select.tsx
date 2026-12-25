@@ -11,7 +11,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronUp, Check } from "lucide-react";
+import { ChevronDown, ChevronUp, Check, Search } from "lucide-react";
 import { cn } from "../../lib/utils";
 
 // ─────────────────────────────────────────────────────────────
@@ -54,6 +54,10 @@ export interface CustomSelectProps<T extends string = string> {
   hintText?: string;
   /** Visual mode: label tombol done. Default: "Selesai" */
   doneLabel?: string;
+  /** Default mode: tampilkan input pencarian di dalam dropdown. */
+  searchable?: boolean;
+  /** Default mode: placeholder input pencarian. */
+  searchPlaceholder?: string;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -226,14 +230,21 @@ export function CustomSelect<T extends string = string>({
   allLabel = "Semua",
   hintText = "Klik varian untuk pratinjau langsung di kanvas.",
   doneLabel = "Selesai",
+  searchable = false,
+  searchPlaceholder = "Cari...",
 }: CustomSelectProps<T>) {
   const [open, setOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
   const [menuStyle, setMenuStyle] = useState<CSSProperties>({});
   const [selectedGroup, setSelectedGroup] = useState<string>("all");
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const listboxId = useId();
+
+  useEffect(() => {
+    if (!open) setSearchQuery("");
+  }, [open]);
 
   const selectedOption = options.find(o => o.value === value);
   const isVisual = variant === "visual";
@@ -571,13 +582,41 @@ export function CustomSelect<T extends string = string>({
             menuClassName
           )}
         >
+          {searchable && (
+            <div className="relative mb-1.5 px-0.5">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <input
+                type="text"
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setHighlightedIndex(0);
+                }}
+                onKeyDown={(e) => e.stopPropagation()}
+                placeholder={searchPlaceholder}
+                className="w-full rounded-xl border border-border/70 bg-muted/40 dark:bg-white/[0.04] py-1.5 pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-foreground/30"
+              />
+            </div>
+          )}
           <div ref={menuRef} className="max-h-60 overflow-y-auto space-y-1 p-0.5 overscroll-contain focus:outline-none">
-            {options.length === 0 ? (
-              <div className="px-3 py-3 text-center text-xs text-muted-foreground">
-                Tidak ada opsi tersedia
-              </div>
-            ) : (
-              options.map((opt, idx) => {
+            {(() => {
+              const q = searchQuery.trim().toLowerCase();
+              const visibleOptions = searchable && q
+                ? options.filter(
+                    (o) =>
+                      o.label.toLowerCase().includes(q) ||
+                      (o.sublabel && o.sublabel.toLowerCase().includes(q))
+                  )
+                : options;
+              if (visibleOptions.length === 0) {
+                return (
+                  <div className="px-3 py-3 text-center text-xs text-muted-foreground">
+                    Tidak ada opsi tersedia
+                  </div>
+                );
+              }
+              return visibleOptions.map((opt, idx) => {
                 const isSelected = opt.value === value;
                 const isHighlighted = idx === highlightedIndex;
                 return (
@@ -624,8 +663,8 @@ export function CustomSelect<T extends string = string>({
                     {isSelected && <Check className="size-4 shrink-0 text-primary animate-in zoom-in-50 duration-150" />}
                   </button>
                 );
-              })
-            )}
+              });
+            })()}
           </div>
         </div>,
         document.body
