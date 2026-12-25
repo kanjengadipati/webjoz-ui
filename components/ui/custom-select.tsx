@@ -58,6 +58,10 @@ export interface CustomSelectProps<T extends string = string> {
   searchable?: boolean;
   /** Default mode: placeholder input pencarian. */
   searchPlaceholder?: string;
+  /** Default mode: callback saat user menambahkan opsi baru dari teks pencarian yang tidak ditemukan. */
+  onCreateOption?: (query: string) => void;
+  /** Default mode: label tombol tambah opsi baru. */
+  createOptionLabel?: (query: string) => string;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -232,6 +236,8 @@ export function CustomSelect<T extends string = string>({
   doneLabel = "Selesai",
   searchable = false,
   searchPlaceholder = "Cari...",
+  onCreateOption,
+  createOptionLabel,
 }: CustomSelectProps<T>) {
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -610,6 +616,21 @@ export function CustomSelect<T extends string = string>({
                   )
                 : options;
               if (visibleOptions.length === 0) {
+                const rawQuery = searchQuery.trim();
+                if (onCreateOption && rawQuery) {
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onCreateOption(rawQuery);
+                        setOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-foreground bg-muted/60 dark:bg-white/[0.08] hover:bg-muted dark:hover:bg-white/[0.14] transition-colors cursor-pointer"
+                    >
+                      <span>{createOptionLabel ? createOptionLabel(rawQuery) : `+ Gunakan "${rawQuery}"`}</span>
+                    </button>
+                  );
+                }
                 return (
                   <div className="px-3 py-3 text-center text-xs text-muted-foreground">
                     Tidak ada opsi tersedia
